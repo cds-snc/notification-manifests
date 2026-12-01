@@ -70,8 +70,11 @@ and Admin side by side: weekly observed request counts, daily activity bars,
 hourly activity bars, weekly Apdex scores, average response times, error rates,
 week-over-week comparison tables, and daily reports (sixteen panels
 total). All panels use `LAST_1_WEEK`, independently of
-the global dashboard time picker. Change the panel time preference to
-`GLOBAL_TIME` if you want to explore other date ranges.
+the global dashboard time picker, but their SQL snaps the window to the previous
+seven complete `America/Toronto` calendar days (today is excluded because its
+data is incomplete). For a Monday report this is Monday through Sunday. The only
+exception is the daily and hourly bar charts, which also plot today's data so far
+(a partial last bar) because the chart axis always extends to the current time.
 
 Summary tiles occupy two rows, with API on the left and Admin on the right.
 The first row shows requests and Apdex for each service; the second shows
@@ -81,19 +84,19 @@ Two full-width daily reports follow the charts, API first and Admin second.
 
 ### Daily reports
 
-The reports use the same rolling seven-day window as the other panels, grouped
-by `America/Toronto` calendar date. A rolling week normally touches eight dates:
-`Day 1` is the oldest and `Day 8` is today. The `Period (Toronto)` row gives the
-actual date under each fixed column heading. Edge dates are marked partial;
-an empty edge period (for example, today when the range ends at midnight) shows
-`N/A`. Day lengths follow Toronto daylight-saving transitions.
+The daily reports cover the previous seven complete `America/Toronto` calendar
+days, ending at midnight at the start of today. This excludes today's
+incomplete data; for a Monday report, the dates run Monday through Sunday.
+`Day 1` is the oldest date and `Day 7` is yesterday. The `Period (Toronto)` row
+shows each date, and `Summary` aggregates the same seven-day interval. The
+tiles and tables use this same window.
 
 Rows include Apdex, mean response time, throughput in requests per minute, error
 rate, CPU, memory, and mean database-call duration. Summary values are calculated
 over the entire window, not averaged from daily summaries. Throughput divides
-observed request counts by the clipped reporting interval's actual elapsed
-minutes, including partial days and 23-/25-hour local dates. Missing request
-observations show `N/A`, not zero traffic.
+observed request counts by each day's actual elapsed minutes, including
+23-/25-hour local dates. Missing request observations show `N/A`, not zero
+traffic.
 
 CPU uses `k8s.pod.cpu.usage` in cores; memory uses
 `k8s.pod.memory.working_set` in decimal MB. Both select the
@@ -115,9 +118,9 @@ pod resources and database calls cannot reliably exclude health-check work.
 ### Week-over-week comparisons
 
 Each service's table shows Requests, Apdex, Avg response, and Error rate with
-`This week`, `Previous week`, and `Change` columns. "This week" is the rolling
-last seven days; "Previous week" is the seven days immediately before that,
-not Toronto calendar weeks. The SQL extends both the resource lookup and span
+`This week`, `Previous week`, and `Change` columns. "This week" is the previous
+seven complete Toronto days; "Previous week" is the seven days immediately
+before that. The SQL extends both the resource lookup and span
 scan into the previous period and retains the same service, SERVER-kind, and
 health-check exclusions as the summary panels.
 
