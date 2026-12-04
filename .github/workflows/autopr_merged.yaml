@@ -5,6 +5,8 @@ on:
   pull_request:
     types: [closed]
 
+permissions: {}
+
 env: # temporary CA mitigation
   NODE_OPTIONS: --use-openssl-ca
   SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
@@ -51,24 +53,6 @@ jobs:
         run: |
           echo $NEW_VERSION > VERSION
 
-      - name: Branch protection OFF
-        uses: octokit/request-action@dad4362715b7fb2ddedf9772c8670824af564f0d # v2.4.0
-        with:
-          route: PUT /repos/:repository/branches/main/protection
-          repository: ${{ github.repository }}
-          required_status_checks: | 
-            null
-          required_linear_history: |
-            null
-          enforce_admins: |
-            null
-          required_pull_request_reviews: |
-            null
-          restrictions: | 
-            null 
-        env:
-          GITHUB_TOKEN: ${{ env.GITHUB_TOKEN }}
-          
       - name: commit
         uses: ./.github/actions/commit-verified
         with:
@@ -76,24 +60,3 @@ jobs:
           branch: main
           commit-message: "New release: ${{ env.CURRENT_VERSION }} -> ${{ steps.tag_version.outputs.new_tag }}"
           files: VERSION
-
-      - name: Branch protection ON
-        if: always()
-        uses: octokit/request-action@dad4362715b7fb2ddedf9772c8670824af564f0d # v2.4.0
-        with:
-          route: PUT /repos/:repository/branches/main/protection
-          repository: ${{ github.repository }}
-          required_status_checks: | 
-            strict: true
-            checks:
-              - context: helmfile-diff
-          required_linear_history: |
-            true
-          enforce_admins: |
-            true
-          required_pull_request_reviews: |
-            required_approving_review_count: 1
-          restrictions: | 
-            null 
-        env:
-          GITHUB_TOKEN: ${{ env.GITHUB_TOKEN }}
