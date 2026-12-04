@@ -9,6 +9,9 @@ This repository uses Helm and Helmfile to manage the deployments of all notify c
 
 The notify API is deployed as a Kubernetes pod and is managed via Helm.
 
+Automated manifest writes to `main` and their required branch ruleset are
+documented in the [manifest automation ruleset runbook](docs/manifest-automation-ruleset.md).
+
 ## Secret scanning
 
 The [TruffleHog workflow](.github/workflows/secret_scanning.yml) runs on every
