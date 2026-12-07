@@ -69,12 +69,12 @@ uses traces and is included in the environment dashboard list. It compares API
 and Admin side by side: weekly observed request counts, daily activity bars,
 hourly activity bars, weekly Apdex scores, average response times, error rates,
 week-over-week comparison tables, and daily reports (sixteen panels
-total). All panels use `LAST_1_WEEK`, independently of
-the global dashboard time picker, but their SQL snaps the window to the previous
-seven complete `America/Toronto` calendar days (today is excluded because its
-data is incomplete). For a Monday report this is Monday through Sunday. The only
-exception is the daily and hourly bar charts, which also plot today's data so far
-(a partial last bar) because the chart axis always extends to the current time.
+total). All panels use `GLOBAL_TIME`, so they follow the dashboard time picker (or the
+`startTime`/`endTime` URL parameters). For a Monday-to-Sunday report, open the
+dashboard with epoch-millisecond bounds for Monday 00:00 to Sunday 23:59:59
+`America/Toronto`, for example
+`/dashboard/<id>?startTime=1796014800000&endTime=1796619599999`. The default
+picker range (for example 30 minutes) shows only that window.
 
 Summary tiles occupy two rows, with API on the left and Admin on the right.
 The first row shows requests and Apdex for each service; the second shows
@@ -84,12 +84,10 @@ Two full-width daily reports follow the charts, API first and Admin second.
 
 ### Daily reports
 
-The daily reports cover the previous seven complete `America/Toronto` calendar
-days, ending at midnight at the start of today. This excludes today's
-incomplete data; for a Monday report, the dates run Monday through Sunday.
-`Day 1` is the oldest date and `Day 7` is yesterday. The `Period (Toronto)` row
-shows each date, and `Summary` aggregates the same seven-day interval. The
-tiles and tables use this same window.
+The daily reports show seven `America/Toronto` calendar days starting at the first
+day of the selected time range. `Day 1` is the oldest date and `Day 7` the
+newest; the `Period (Toronto)` row shows each date, and `Summary` aggregates the
+selected range. Choose a Monday-to-Sunday range to exclude incomplete days.
 
 Rows include Apdex, mean response time, throughput in requests per minute, error
 rate, CPU, memory, and mean database-call duration. Summary values are calculated
@@ -118,9 +116,9 @@ pod resources and database calls cannot reliably exclude health-check work.
 ### Week-over-week comparisons
 
 Each service's table shows Requests, Apdex, Avg response, and Error rate with
-`This week`, `Previous week`, and `Change` columns. "This week" is the previous
-seven complete Toronto days; "Previous week" is the seven days immediately
-before that. The SQL extends both the resource lookup and span
+`This week`, `Previous week`, and `Change` columns. "This week" is the selected
+range (intended as seven days); "Previous week" is the seven days immediately
+before its start. The SQL extends both the resource lookup and span
 scan into the previous period and retains the same service, SERVER-kind, and
 health-check exclusions as the summary panels.
 

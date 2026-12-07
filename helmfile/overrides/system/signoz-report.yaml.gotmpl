@@ -11,8 +11,8 @@ timeZone: "America/Toronto"
 dashboards:
   - title: Notify API and Admin Weekly Activity
     id: "{{ if eq .Environment.Name "production" }}01a1a6fe-acc5-7640-82c8-8bc78c7a494f{{ else }}01a1a2cd-eaef-73c6-9474-df9da132ef47{{ end }}"
-    relativeTime: 1w
-      
+    previousWeek: true
+
 email:
   apiUrl: "https://api.{{ requiredEnv "BASE_DOMAIN" }}"
   # Template ID from GC Notify; attachments need no placeholders  
