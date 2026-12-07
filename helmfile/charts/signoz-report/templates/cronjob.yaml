@@ -43,6 +43,8 @@ spec:
               value: {{ .Values.dashboards | toJson | quote }}
             - name: REPORT_DEFAULT_RELATIVE_TIME
               value: {{ .Values.defaultRelativeTime | quote }}
+            - name: REPORT_TIME_ZONE
+              value: {{ .Values.timeZone | quote }}
             - name: REPORT_VIEWPORT_WIDTH
               value: {{ .Values.screenshot.viewportWidth | quote }}
             - name: REPORT_VIEWPORT_HEIGHT

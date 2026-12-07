@@ -13,6 +13,7 @@ const publicUrl = env('SIGNOZ_PUBLIC_URL').replace(/\/$/, '');
 const dashboards = JSON.parse(env('REPORT_DASHBOARDS'));
 const recipients = JSON.parse(env('REPORT_RECIPIENTS'));
 const defaultRange = env('REPORT_DEFAULT_RELATIVE_TIME');
+const timeZone = env('REPORT_TIME_ZONE');
 const viewport = {
   width: Number(env('REPORT_VIEWPORT_WIDTH')),
   height: Number(env('REPORT_VIEWPORT_HEIGHT')),
@@ -23,6 +24,36 @@ const templateId = env('NOTIFY_TEMPLATE_ID');
 
 if (dashboards.length === 0) throw new Error('No dashboards configured');
 if (recipients.length === 0) throw new Error('No recipients configured');
+
+const tzParts = (epochMs) =>
+  Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+      .formatToParts(new Date(epochMs))
+      .filter((part) => part.type !== 'literal')
+      .map((part) => [part.type, Number(part.value)]),
+  );
+
+// Epoch ms of local midnight for a calendar date in the report time zone (DST-safe)
+function zonedMidnight(year, month, day) {
+  const wallClock = Date.UTC(year, month - 1, day);
+  let epoch = wallClock;
+  for (let i = 0; i < 2; i++) {
+    const p = tzParts(epoch);
+    epoch += wallClock - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  }
+  return epoch;
+}
+
+// Previous Monday 00:00:00.000 to Sunday 23:59:59.999 in the report time zone
+function previousWeekRange(now = Date.now()) {
+  const today = tzParts(now);
+  const daysSinceMonday = (new Date(Date.UTC(today.year, today.month - 1, today.day)).getUTCDay() + 6) % 7;
+  const monday = (offsetDays) => {
+    const d = new Date(Date.UTC(today.year, today.month - 1, today.day - daysSinceMonday + offsetDays));
+    return zonedMidnight(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  };
+  return { startTime: monday(-7), endTime: monday(0) - 1 };
+}
 
 async function login(page) {
   await page.goto(`${signozUrl}/login`, { waitUntil: 'networkidle' });
@@ -71,8 +102,18 @@ try {
   await login(page);
 
   for (const [index, dashboard] of dashboards.entries()) {
-    const range = dashboard.relativeTime ?? defaultRange;
-    const query = new URLSearchParams({ relativeTime: range });
+    let query;
+    let rangeLabel;
+    if (dashboard.previousWeek) {
+      const { startTime, endTime } = previousWeekRange();
+      query = new URLSearchParams({ startTime: String(startTime), endTime: String(endTime) });
+      const fmt = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone });
+      rangeLabel = `${fmt(startTime)} to ${fmt(endTime)}`;
+    } else {
+      const range = dashboard.relativeTime ?? defaultRange;
+      query = new URLSearchParams({ relativeTime: range });
+      rangeLabel = `last ${range}`;
+    }
     if (dashboard.variables) query.set('variables', JSON.stringify(dashboard.variables));
     try {
       await page.goto(`${signozUrl}/dashboard/${dashboard.id}?${query}`, { waitUntil: 'networkidle' });
@@ -83,7 +124,7 @@ try {
         filename: `${dashboard.title.replace(/[^\w.-]+/g, '_')}.png`,
         sending_method: 'attach',
       };
-      links.push(`- [${dashboard.title}](${publicUrl}/dashboard/${dashboard.id}?${query}) (last ${range})`);
+      links.push(`- [${dashboard.title}](${publicUrl}/dashboard/${dashboard.id}?${query}) (${rangeLabel})`);
     } catch (err) {
       console.error(`Failed to capture ${dashboard.title}:`, err);
       failures.push(dashboard.title);

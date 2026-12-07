@@ -17,6 +17,8 @@ dashboards: []
   # - title: Notify API traces
   #   id: 00000000-0000-0000-0000-000000000000
   #   relativeTime: 24h
+  #   # Alternative to relativeTime: previous Monday 00:00 to Sunday 23:59:59.999 in `timeZone`
+  #   previousWeek: true
   #   # Dashboard variable values, passed in the URL `variables` param
   #   variables:
   #     k8s.namespace.name: notification-canada-ca
