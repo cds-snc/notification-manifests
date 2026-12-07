@@ -10,7 +10,7 @@ timeZone: "America/Toronto"
 # Fill in the dashboard UUIDs from /dashboard/<id> in the SigNoz UI
 dashboards:
   - title: Notify API and Admin Weekly Activity
-    id: "{{ if eq .Environment.Name "production" }}01a1a6fe-acc5-7640-82c8-8bc78c7a494f{{ else }}01a1a2cd-eaef-73c6-9474-df9da132ef47{{ end }}"
+    id: "{{ if eq .Environment.Name "production" }}01a1a6fe-acc5-7640-82c8-8bc78c7a494f{{ else if eq .Environment.Name "staging" }}01a2510f-c0bb-7840-9740-fd18788e8385{{ else }}01a1a2cd-eaef-73c6-9474-df9da132ef47{{ end }}"
     previousWeek: true
 
 email:
