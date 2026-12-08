@@ -20,8 +20,7 @@ env: # NODE_OPTIONS/SSL_CERT_*: temporary CA mitigation
 
 permissions:
   id-token: write # This is required for requesting the OIDC JWT
-  contents: write # This is required for actions/checkout
-  pull-requests: write
+  contents: read # This is required for actions/checkout
 
 jobs:
   helmfile-database-job:
@@ -31,8 +30,10 @@ jobs:
         uses: route06/actions/prepare-ubuntu-ca@aa6b218e4bc5445f54d3649a04297af5e1ce7458 # temporary CA mitigation
 
       - name: Inject token authentication
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config --global url."https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/".insteadOf "https://github.com/"
+          git config --global url."https://x-access-token:${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"
 
       - name: Configure credentials to Notify using OIDC
         uses: aws-actions/configure-aws-credentials@ececac1a45f3b08a01d2dd070d28d111c5fe6722 # v4.1.0
@@ -78,7 +79,7 @@ jobs:
         run: |
             ./helmfile/getContext.sh -g
              
-      - name: Run Database Downgrade Helmfile Sync
+      - name: Run Database Migration Helmfile Sync
         uses: ./.github/actions/db-migration
         with:
           environment: "staging"
