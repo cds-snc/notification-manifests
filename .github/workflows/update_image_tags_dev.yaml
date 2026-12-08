@@ -12,13 +12,41 @@ env: # NODE_OPTIONS/SSL_CERT_*: temporary CA mitigation
   NODE_OPTIONS: --use-openssl-ca
   SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
   SSL_CERT_DIR: /etc/ssl/certs
-  COMPONENT: ${{ github.event.client_payload.component }}
-  DOCKER_TAG: ${{ github.event.client_payload.docker_tag }}
 
 jobs:
 
-  update-image:
+  validate:
     runs-on: ubuntu-latest
+    outputs:
+      component: ${{ steps.validate.outputs.component }}
+      docker_tag: ${{ steps.validate.outputs.docker_tag }}
+    steps:
+      - name: Validate update request
+        id: validate
+        env:
+          COMPONENT: ${{ github.event.client_payload.component }}
+          DOCKER_TAG: ${{ github.event.client_payload.docker_tag }}
+        run: |
+          case "$COMPONENT" in
+            ADMIN|API|DOCUMENT_DOWNLOAD|DOCUMENTATION|IPV4) ;;
+            *)
+              echo "::error::Unsupported component."
+              exit 1
+              ;;
+          esac
+          if [[ ! "$DOCKER_TAG" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "::error::Invalid docker tag."
+            exit 1
+          fi
+          echo "component=$COMPONENT" >> "$GITHUB_OUTPUT"
+          echo "docker_tag=$DOCKER_TAG" >> "$GITHUB_OUTPUT"
+
+  update-image:
+    needs: validate
+    runs-on: ubuntu-latest
+    env:
+      COMPONENT: ${{ needs.validate.outputs.component }}
+      DOCKER_TAG: ${{ needs.validate.outputs.docker_tag }}
     steps:
       - name: Prepare Ubuntu CA trust
         uses: route06/actions/prepare-ubuntu-ca@aa6b218e4bc5445f54d3649a04297af5e1ce7458 # temporary CA mitigation
@@ -34,17 +62,10 @@ jobs:
           token: ${{ env.GITHUB_TOKEN }}
           ref: main
 
-      # ADMIN_DOCKER_TAG
-      # API_DOCKER_TAG
-      # DOCUMENT_DOWNLOAD_DOCKER_TAG
-      # DOCUMENTATION_DOCKER_TAG
-      # HEARTBEAT_DOCKER_TAG
-      # SES_TO_SQS_EMAIL_CALLBACKS_DOCKER_TAG
-      # SYSTEM_STATUS_DOCKER_TAG
       - name: Update the docker tag in dev.env
         run: |
           echo "Updating docker tag in dev.env"
-          sed -i 's/^${{ env.COMPONENT }}_DOCKER_TAG:.*/${{ env.COMPONENT }}_DOCKER_TAG: "'"${{ env.DOCKER_TAG }}"'"/' helmfile/overrides/dev.env
+          sed -i "s/^${COMPONENT}_DOCKER_TAG:.*/${COMPONENT}_DOCKER_TAG: \"${DOCKER_TAG}\"/" helmfile/overrides/dev.env
           cat helmfile/overrides/dev.env
 
       - name: Commit
