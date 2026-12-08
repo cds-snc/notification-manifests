@@ -74,6 +74,7 @@ test('report sends dashboard screenshots inline with alt text and keeps report l
       assert.equal(body.personalisation[key].file, png.toString('base64'));
       assert.equal(body.personalisation[key].filename, `${title.replaceAll(' ', '_')}.png`);
       assert.equal(body.personalisation[key].sending_method, 'inline');
+      assert.equal(body.personalisation[key].max_width, 1000);
     }
     assert.match(body.personalisation.dashboard_1.alt_text, /^Weekly Activity \(\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}\)$/);
     assert.equal(body.personalisation.dashboard_2.alt_text, 'Daily Activity (last 24h)');
