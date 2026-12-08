@@ -31,7 +31,9 @@ screenshot:
   # Extra wait after network idle so panel queries finish rendering
   settleSeconds: 20
 
-# GC Notify email. Screenshots are attached as PNGs (max 10 files, 6MB total per email).
+# GC Notify email. Screenshots are inline PNGs (max 10 files, 6MB total per email).
+# Requires inline images enabled for the sending service.
+# Put ((dashboard_1)), ((dashboard_2)), etc. each on its own line in the template body.
 email:
   apiUrl: ""
   templateId: ""
