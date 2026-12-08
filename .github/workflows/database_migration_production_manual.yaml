@@ -19,38 +19,53 @@ env: # NODE_OPTIONS/SSL_CERT_*: temporary CA mitigation
   NODE_OPTIONS: --use-openssl-ca
   SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
   SSL_CERT_DIR: /etc/ssl/certs
-  ACCOUNT_ID: ${{ secrets.PRODUCTION_AWS_ACCOUNT_ID }}
   AWS_DEFAULT_REGION: ca-central-1
 
 permissions:
   id-token: write # This is required for requesting the OIDC JWT
-  contents: write # This is required for actions/checkout
-  pull-requests: write
+  contents: read # This is required for actions/checkout
   
 jobs:
   helmfile-database-job:
     runs-on: ubuntu-latest
     steps:
+      - name: Validate migration command
+        env:
+          FLASK_COMMAND: ${{ inputs.flask_command }}
+        run: |
+          case "$FLASK_COMMAND" in
+            upgrade|downgrade) ;;
+            *)
+              echo "::error::Unsupported database migration command."
+              exit 1
+              ;;
+          esac
+
+      - name: Validate Password
+        env:
+          MIGRATION_PASSWORD: ${{ inputs.password }}
+          EXPECTED_PASSWORD: ${{ secrets.PRODUCTION_MANUAL_MIGRATION }}
+        run: |
+          if [[ -z "$EXPECTED_PASSWORD" || "$MIGRATION_PASSWORD" != "$EXPECTED_PASSWORD" ]]; then
+            echo "Invalid password provided. Exiting."
+            exit 1
+          fi
+
       - name: Prepare Ubuntu CA trust
         uses: route06/actions/prepare-ubuntu-ca@aa6b218e4bc5445f54d3649a04297af5e1ce7458 # temporary CA mitigation
 
       - name: Inject token authentication
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config --global url."https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/".insteadOf "https://github.com/"
+          git config --global url."https://x-access-token:${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"
 
       - name: Configure credentials to Notify using OIDC
         uses: aws-actions/configure-aws-credentials@ececac1a45f3b08a01d2dd070d28d111c5fe6722 # v4.1.0
         with:
-          role-to-assume: arn:aws:iam::${{env.ACCOUNT_ID}}:role/notification-manifests-database-migration-production
+          role-to-assume: arn:aws:iam::${{ secrets.PRODUCTION_AWS_ACCOUNT_ID }}:role/notification-manifests-database-migration-production
           role-session-name: NotifyManifestsApply
           aws-region: ${{ env.AWS_DEFAULT_REGION }}
-
-      - name: Validate Password
-        run: |
-          if [ "${{ inputs.password }}" != "${{ secrets.PRODUCTION_MANUAL_MIGRATION }}" ]; then
-            echo "Invalid password provided. Exiting."
-            exit 1
-          fi
 
       - name: Checkout
         uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3.6.0
@@ -90,7 +105,7 @@ jobs:
         run: |
             ./helmfile/getContext.sh -g
 
-      - name: Run Database ${{ inputs.flask_command }} Helmfile Sync
+      - name: Run Database Migration Helmfile Sync
         uses: ./.github/actions/db-migration
         with:
           environment: "production"

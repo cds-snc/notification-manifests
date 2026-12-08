@@ -25,11 +25,24 @@ runs:
     - name: Helmfile Sync Database Job
       id: helmfile_apply
       shell: bash
+      env:
+        HELMFILE_ENVIRONMENT: ${{ inputs.environment }}
+        APP_LABEL: ${{ inputs.app_label }}
+        DB_ARGS: ${{ inputs.db_args }}
+        NAMESPACE: ${{ inputs.namespace }}
       run: |
+        case "$DB_ARGS" in
+          upgrade|downgrade) ;;
+          *)
+            echo "::error::Unsupported database migration command."
+            exit 1
+            ;;
+        esac
+
         pushd helmfile
-        helmfile --environment ${{ inputs.environment }} -l app=${{ inputs.app_label }} --state-values-set DB_ARGS="${{ inputs.db_args }}" sync
-        IMAGE_TAG=$(helm get values ${{ inputs.app_label }} -n ${{ inputs.namespace }} -o json | jq -r '.image.tag')
-        RELEASE_REVISION=$(helm list -n ${{ inputs.namespace }} -o json | jq -r '.[] | select(.name=="${{ inputs.app_label }}") | .revision')
+        helmfile --environment "$HELMFILE_ENVIRONMENT" -l "app=$APP_LABEL" --state-values-set "DB_ARGS=$DB_ARGS" sync
+        IMAGE_TAG=$(helm get values "$APP_LABEL" -n "$NAMESPACE" -o json | jq -r '.image.tag')
+        RELEASE_REVISION=$(helm list -n "$NAMESPACE" -o json | jq -r --arg app_label "$APP_LABEL" '.[] | select(.name==$app_label) | .revision')
         echo "image_tag=${IMAGE_TAG}" >> $GITHUB_OUTPUT
         echo "release_revision=${RELEASE_REVISION}" >> $GITHUB_OUTPUT
         popd
@@ -39,8 +52,10 @@ runs:
       env:
         IMAGE_TAG: ${{ steps.helmfile_apply.outputs.image_tag }}
         RELEASE_REVISION: ${{ steps.helmfile_apply.outputs.release_revision }}
+        NAMESPACE: ${{ inputs.namespace }}
+        TIMEOUT: ${{ inputs.timeout }}
       run: |
         echo "Using image tag: ${IMAGE_TAG}"
         kubectl wait --for=condition=complete job/notify-db-migration-job-${IMAGE_TAG}-${RELEASE_REVISION} \
-          -n ${{ inputs.namespace }} \
-          --timeout=${{ inputs.timeout }}
+          -n "$NAMESPACE" \
+          --timeout="$TIMEOUT"
