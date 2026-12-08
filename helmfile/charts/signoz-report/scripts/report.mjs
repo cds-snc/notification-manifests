@@ -123,7 +123,9 @@ try {
       personalisation[`dashboard_${index + 1}`] = {
         file: png.toString('base64'),
         filename: `${dashboard.title.replace(/[^\w.-]+/g, '_')}.png`,
-        sending_method: 'attach',
+        sending_method: 'inline',
+        alt_text: `${dashboard.title} (${rangeLabel})`,
+        max_width: 1000,
       };
       links.push(`- [${dashboard.title}](${publicUrl}/dashboard/${dashboard.id}?${query}) (${rangeLabel})`);
     } catch (err) {
