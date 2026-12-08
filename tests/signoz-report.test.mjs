@@ -77,7 +77,7 @@ test('report sends dashboard screenshots inline with alt text and keeps report l
     }
     assert.match(body.personalisation.dashboard_1.alt_text, /^Weekly Activity \(\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}\)$/);
     assert.equal(body.personalisation.dashboard_2.alt_text, 'Daily Activity (last 24h)');
-    assert.match(body.personalisation.report_links, /https:\/\/signoz.example.com\/dashboard\/weekly\?startTime=/);
-    assert.match(body.personalisation.report_links, /https:\/\/signoz.example.com\/dashboard\/daily\?relativeTime=24h/);
+    assert.match(body.personalisation.report_links, /https:\/\/signoz\.example\.com\/dashboard\/weekly\?startTime=/);
+    assert.match(body.personalisation.report_links, /https:\/\/signoz\.example\.com\/dashboard\/daily\?relativeTime=24h/);
   }
 });
