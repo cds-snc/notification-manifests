@@ -14,8 +14,51 @@ env: # temporary CA mitigation
   SSL_CERT_DIR: /etc/ssl/certs
 
 jobs:
-  update-image:
+  validate:
     runs-on: ubuntu-latest
+    outputs:
+      component: ${{ steps.validate.outputs.component }}
+      docker_tag: ${{ steps.validate.outputs.docker_tag }}
+    steps:
+      - name: Validate update request
+        id: validate
+        env:
+          EVENT_ACTION: ${{ github.event.action }}
+          COMPONENT: ${{ github.event.client_payload.component }}
+          DOCKER_TAG: ${{ github.event.client_payload.docker_tag }}
+        run: |
+          case "$EVENT_ACTION" in
+            update-lambda-image-tags)
+              COMPONENT=""
+              ;;
+            update-docker-image)
+              case "$COMPONENT" in
+                ADMIN|API|DOCUMENT_DOWNLOAD|DOCUMENTATION|IPV4) ;;
+                *)
+                  echo "::error::Unsupported component."
+                  exit 1
+                  ;;
+              esac
+              ;;
+            *)
+              echo "::error::Unsupported event."
+              exit 1
+              ;;
+          esac
+          if [[ ! "$DOCKER_TAG" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "::error::Invalid docker tag."
+            exit 1
+          fi
+          echo "component=$COMPONENT" >> "$GITHUB_OUTPUT"
+          echo "docker_tag=$DOCKER_TAG" >> "$GITHUB_OUTPUT"
+
+  update-image:
+    needs: validate
+    runs-on: ubuntu-latest
+    env:
+      EVENT_ACTION: ${{ github.event.action }}
+      COMPONENT: ${{ needs.validate.outputs.component }}
+      DOCKER_TAG: ${{ needs.validate.outputs.docker_tag }}
     steps:
       - name: Prepare Ubuntu CA trust
         uses: route06/actions/prepare-ubuntu-ca@aa6b218e4bc5445f54d3649a04297af5e1ce7458 # temporary CA mitigation
@@ -32,31 +75,19 @@ jobs:
           token: ${{ env.GITHUB_TOKEN }}
           ref: main
 
-      # ADMIN_DOCKER_TAG
-      # API_DOCKER_TAG
-      # DOCUMENT_DOWNLOAD_DOCKER_TAG
-      # DOCUMENTATION_DOCKER_TAG
-        # BLAZER_DOCKER_TAG
-        # GOOGLE_CIDR_DOCKER_TAG
-      # HEARTBEAT_DOCKER_TAG
-      # SES_RECEIVING_EMAILS_DOCKER_TAG
-      # SNS_TO_SQS_SMS_CALLBACKS_DOCKER_TAG
-        # PINPOINT_TO_SQS_SMS_CALLBACKS_DOCKER_TAG
-      # SES_TO_SQS_EMAIL_CALLBACKS_DOCKER_TAG
-      # SYSTEM_STATUS_DOCKER_TAG
       - name: Update the docker tag in staging.env and dev.env
         run: |
           echo "Updating docker tag in staging.env and dev.env"
-          if [ "${{ github.event.action }}" = "update-lambda-image-tags" ]; then
+          if [ "$EVENT_ACTION" = "update-lambda-image-tags" ]; then
             for component in BLAZER GOOGLE_CIDR HEARTBEAT SES_RECEIVING_EMAILS SNS_TO_SQS_SMS_CALLBACKS PINPOINT_TO_SQS_SMS_CALLBACKS SYSTEM_STATUS SES_TO_SQS_EMAIL_CALLBACKS; do
               for file in helmfile/overrides/staging.env helmfile/overrides/dev.env; do
                 grep -q "^${component}_DOCKER_TAG:" "$file" || { echo "Missing ${component}_DOCKER_TAG in $file" >&2; exit 1; }
-                sed -i 's/^'"$component"'_DOCKER_TAG:.*/'"$component"'_DOCKER_TAG: "'"${{ github.event.client_payload.docker_tag }}"'"/' "$file"
+                sed -i "s/^${component}_DOCKER_TAG:.*/${component}_DOCKER_TAG: \"${DOCKER_TAG}\"/" "$file"
               done
             done
           else
             for file in helmfile/overrides/staging.env helmfile/overrides/dev.env; do
-              sed -i 's/^${{ github.event.client_payload.component }}_DOCKER_TAG:.*/${{ github.event.client_payload.component }}_DOCKER_TAG: "'"${{ github.event.client_payload.docker_tag }}"'"/' "$file"
+              sed -i "s/^${COMPONENT}_DOCKER_TAG:.*/${COMPONENT}_DOCKER_TAG: \"${DOCKER_TAG}\"/" "$file"
             done
           fi
           cat helmfile/overrides/staging.env
@@ -67,7 +98,7 @@ jobs:
         with:
           github-token: ${{ env.GITHUB_TOKEN }}
           branch: main
-          commit-message: "Update ${{ github.event.client_payload.component }} docker image tag to ${{ github.event.client_payload.docker_tag }}"
+          commit-message: "Update ${{ env.COMPONENT }} docker image tag to ${{ env.DOCKER_TAG }}"
           files: |
             helmfile/overrides/staging.env
             helmfile/overrides/dev.env
