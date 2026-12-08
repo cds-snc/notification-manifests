@@ -125,6 +125,7 @@ try {
         filename: `${dashboard.title.replace(/[^\w.-]+/g, '_')}.png`,
         sending_method: 'inline',
         alt_text: `${dashboard.title} (${rangeLabel})`,
+        max_width: 1000,
       };
       links.push(`- [${dashboard.title}](${publicUrl}/dashboard/${dashboard.id}?${query}) (${rangeLabel})`);
     } catch (err) {
