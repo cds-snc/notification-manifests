@@ -1,4 +1,4 @@
-name: Staging - Helmfile Apply 
+name: Staging - Helmfile Apply
 
 on:
   workflow_dispatch:
