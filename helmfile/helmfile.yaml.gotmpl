@@ -219,7 +219,7 @@ releases:
       category: system
       step: 1
     chart: aws-secrets-manager/secrets-store-csi-driver-provider-aws
-    version: 3.1.2
+    version: 3.2.0
     values:
     - ./overrides/system/aws-secrets.yaml.gotmpl
 
@@ -322,7 +322,7 @@ releases:
       category: tools
       step: 1
     chart: fluent/fluent-bit
-    version: 0.58.1
+    version: 0.59.0
     values:
     - ./overrides/system/fluentbit-agent.yaml.gotmpl
 
@@ -371,7 +371,7 @@ releases:
       category: system
       step: 3
     chart: eks/aws-load-balancer-controller
-    version: 3.5.0
+    version: 3.7.1
     values:
     - ./overrides/system/aws-lb-controller.yaml.gotmpl    
 
@@ -506,7 +506,7 @@ releases:
 
   - name: signoz
     namespace: signoz
-    version: 0.138.0
+    version: 0.151.0
     disableValidationOnInstall: true
     labels:
       app: signoz
@@ -530,7 +530,7 @@ releases:
     - ./overrides/system/signoz.yaml.gotmpl
 
   - name: opentelemetry-operator
-    version: 0.122.0
+    version: 0.130.0
     namespace: signoz
     disableValidationOnInstall: true
     labels:
@@ -544,7 +544,7 @@ releases:
 
   - name: signoz-k8s
     namespace: signoz
-    version: 0.17.0
+    version: 0.18.0
     disableValidationOnInstall: true
     labels:
       app: signoz-k8s
