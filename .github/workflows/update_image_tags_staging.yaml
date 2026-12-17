@@ -75,19 +75,23 @@ jobs:
           token: ${{ env.GITHUB_TOKEN }}
           ref: main
 
-      - name: Update the docker tag in staging.env
+      - name: Update the docker tag in staging.env and dev.env
         run: |
-          echo "Updating docker tag in staging.env"
+          echo "Updating docker tag in staging.env and dev.env"
           if [ "$EVENT_ACTION" = "update-lambda-image-tags" ]; then
             for component in BLAZER GOOGLE_CIDR HEARTBEAT SES_RECEIVING_EMAILS SNS_TO_SQS_SMS_CALLBACKS PINPOINT_TO_SQS_SMS_CALLBACKS SYSTEM_STATUS SES_TO_SQS_EMAIL_CALLBACKS; do
-              file=helmfile/overrides/staging.env
-              grep -q "^${component}_DOCKER_TAG:" "$file" || { echo "Missing ${component}_DOCKER_TAG in $file" >&2; exit 1; }
-              sed -i "s/^${component}_DOCKER_TAG:.*/${component}_DOCKER_TAG: \"${DOCKER_TAG}\"/" "$file"
+              for file in helmfile/overrides/staging.env helmfile/overrides/dev.env; do
+                grep -q "^${component}_DOCKER_TAG:" "$file" || { echo "Missing ${component}_DOCKER_TAG in $file" >&2; exit 1; }
+                sed -i "s/^${component}_DOCKER_TAG:.*/${component}_DOCKER_TAG: \"${DOCKER_TAG}\"/" "$file"
+              done
             done
           else
-            sed -i "s/^${COMPONENT}_DOCKER_TAG:.*/${COMPONENT}_DOCKER_TAG: \"${DOCKER_TAG}\"/" helmfile/overrides/staging.env
+            for file in helmfile/overrides/staging.env helmfile/overrides/dev.env; do
+              sed -i "s/^${COMPONENT}_DOCKER_TAG:.*/${COMPONENT}_DOCKER_TAG: \"${DOCKER_TAG}\"/" "$file"
+            done
           fi
           cat helmfile/overrides/staging.env
+          cat helmfile/overrides/dev.env
 
       - name: Commit
         uses: ./.github/actions/commit-verified
@@ -97,4 +101,5 @@ jobs:
           commit-message: "Update ${{ env.COMPONENT }} docker image tag to ${{ env.DOCKER_TAG }}"
           files: |
             helmfile/overrides/staging.env
+            helmfile/overrides/dev.env
 
