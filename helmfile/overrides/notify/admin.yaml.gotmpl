@@ -45,6 +45,7 @@ admin:
   FF_ADD_TEMPLATE_PERM: "{{ .StateValues.FF_ADD_TEMPLATE_PERM }}"
   FF_REPORT_API: "{{ .StateValues.FF_REPORT_API }}"
   FF_TEMPLATE_EMAIL_BRANDING: "{{ .StateValues.FF_TEMPLATE_EMAIL_BRANDING }}"
+  FF_CALLBACK_SSRF_PROTECTION: "{{ .StateValues.FF_CALLBACK_SSRF_PROTECTION }}"
 
 ### Backend OTEL Configuration
 {{ if eq .StateValues.FF_ENABLE_OTEL "true"}}
